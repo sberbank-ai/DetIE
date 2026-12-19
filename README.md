@@ -29,6 +29,53 @@ nvidia-docker run  -p 8808:8808 -it detie:latest bash
 
 Once this docker image starts, we're ready for work.
 
+## Running without Docker (Linux + CUDA, Apple Silicon, CPU)
+
+The code also runs on a current stack: Python 3.10–3.12, torch 2.x, transformers 4.30+/5.x,
+pytorch-lightning 2.x, hydra-core 1.3. Nothing in the code depends on CUDA any more: the device is
+picked automatically (`cuda` → `mps` → `cpu`, override with `DETIE_DEVICE=cpu`).
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r context/requirements-modern.txt
+# weights and data: see "Preparations" above (the Google Drive bundle holds 7z archives)
+PYTHONPATH=. pytest -q modules/tests
+PYTHONPATH=. python modules/model/test.py model.best_version=243
+cd modules/model/evaluation/carb-openie6 && DETIE_VERSION=243 PYTHONPATH=../../../.. python detie_predict.py
+```
+
+What is different from the original setup:
+
+* `lapsolver` (C++ extension without Apple Silicon wheels) is optional; `scipy.optimize.linear_sum_assignment`
+  is used when it is missing — same assignment, only used for training-time matching.
+* The released checkpoints (`version_243`, `version_263`) were saved with pytorch-lightning 1.1.8. They are
+  loaded by `modules/model/load.py` (model from `hparams.yaml` + `state_dict`), which also works with
+  Lightning 2.x where `load_from_checkpoint` does not. Options missing from an old `hparams.yaml` are filled
+  from `config/`, except `join_is`, which is switched off for such checkpoints: with `join_is=False` the
+  regenerated CaRB predictions of both released models are identical to the files in
+  `modules/model/evaluation/carb-openie6/systems_output/`, with `join_is=True` they are not.
+* `train.py` uses Lightning 2 arguments (`accelerator`, `devices`); `+model.limit_train_batches=N`
+  / `+model.limit_val_batches=N` are passed through for smoke tests. New runs still land in
+  `results/logs/default/version_<N>/`.
+* `model.join_tokens` (default `" [is] [of] [from]"`) makes the appended tokens configurable,
+  e.g. `" [--] [из]"` for Russian data; `modules/scripts/data/relations_to_indices.py` converts
+  `{"texts", "relations"}` JSON with string triplets into the span format expected by `train.py`.
+* `pl.metrics` → `torchmetrics`; `collections.Sequence` → `collections.abc.Sequence`;
+  the two unit tests that called `find_spans` with a string instead of a list are fixed.
+
+Checked on 2026-12-19 (MacBook Pro M4 Pro, 48 GB, torch 2.16.0, transformers 5.27.1, pytorch-lightning 2.6.6):
+
+| check | result |
+|---|---|
+| `modules/tests` | 7 passed |
+| CaRB predictions of detie243 / detie263 / detie243conj / detie263conj regenerated on MPS | identical tuple sets to the shipped `systems_output` files (603 / 634 / 613 / 634 sentences) |
+| same on CPU (detie243) | identical to MPS |
+| `carb.py` (s,m) on regenerated outputs | detie243 F1 0.4298, AUC 0.2716; detie263 F1 0.5207, AUC 0.3668 — same as for the shipped files |
+| `test.py`, 3200 sentences, batch 32 | MPS 8.3 s (≈385 sent./s), CPU 16.0 s (≈200 sent./s); V100: 708.6 sent./s |
+| `train.py` with `+model.limit_train_batches=10 +model.limit_val_batches=3` on MPS | runs end to end, checkpoint written |
+
+The Docker image and `context/requirements.txt` (torch 1.7.1, CUDA 10.1) are unchanged and still work on x86 Linux.
+
 ## Taking a minute to read the configs
 
 This project uses [hydra](https://hydra.cc/) library for storing and changing the systems' metadata. The entry point 

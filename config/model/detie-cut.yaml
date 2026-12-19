@@ -5,6 +5,7 @@ model:
   use_syntax_features: False # using extra syntax-based features (not used in the paper)
   postprocess_adp: False # extra work with adpositions (not used in the paper)
   join_is: True # appending [is] [of] [from] to the text (OpenIE6-inspired language-dependent trick used for English)
+  join_tokens: " [is] [of] [from]" # what exactly is appended when join_is is on (e.g. " [--] [из]" for Russian data)
 
   pretrained_encoder: bert-base-multilingual-cased # tried: xlm-roberta-large, bert-base-uncased, bert-large-cased
   word_dropout: 0

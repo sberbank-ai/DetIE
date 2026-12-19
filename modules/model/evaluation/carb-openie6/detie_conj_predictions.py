@@ -1,4 +1,5 @@
 # coding: utf-8
+import os
 from collections import defaultdict
 
 import hydra
@@ -36,7 +37,7 @@ def get_conj_map(fp="systems_output/carb_test.txt.conj"):
 @hydra.main("../../../../config", "config.yaml")
 def main(cfg):
 
-    VERSION = 243
+    VERSION = int(os.environ.get("DETIE_VERSION", 243))
     cfg.model.best_version = VERSION
     cfg.model.best_ckpt_path = "../../../../" + cfg.model.best_ckpt_path
     cfg.model.best_hparams_path = "../../../../" + cfg.model.best_hparams_path

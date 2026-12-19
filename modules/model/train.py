@@ -11,6 +11,9 @@ from torch.utils.data import ConcatDataset, DataLoader, random_split
 from config.hydra_ext import cleanup_hydra
 from modules.model import models
 from modules.model.dataloaders import CollateFn, WikiDataset
+from modules.model.device import get_device, lightning_accelerator
+
+PL_MAJOR = int(pl.__version__.split(".")[0])
 
 
 @cleanup_hydra
@@ -57,7 +60,7 @@ def main(cfg):
         val_loader = DataLoader(val, batch_size=cfg.model.batch_size, collate_fn=eval_collate_fn, shuffle=False)
 
     profiler = "advanced" if cfg.model.profile else None
-    logger = loggers.TensorBoardLogger("./results/logs/")
+    logger = loggers.TensorBoardLogger("./results/logs/", name="default")  # results/logs/default/version_N as before
 
     checkpoint_callback = ModelCheckpoint(
         filename="best",
@@ -68,15 +71,25 @@ def main(cfg):
     )
 
     def make_trainer(n_epochs: int):
-        return pl.Trainer(
+        kwargs = dict(
             max_epochs=n_epochs,
             logger=logger,
-            gpus=cfg.model.gpus * torch.cuda.is_available(),
             profiler=profiler,
             log_every_n_steps=cfg.model.log_every_n_steps,
-            flush_logs_every_n_steps=cfg.model.log_every_n_steps,
             callbacks=[checkpoint_callback],
         )
+        if PL_MAJOR >= 2:
+            device = get_device() if cfg.model.gpus else torch.device("cpu")
+            kwargs.update(accelerator=lightning_accelerator(device), devices=1)
+            for key in ("limit_train_batches", "limit_val_batches", "limit_test_batches"):
+                if key in cfg.model:
+                    kwargs[key] = cfg.model[key]
+        else:
+            kwargs.update(
+                gpus=cfg.model.gpus * torch.cuda.is_available(),
+                flush_logs_every_n_steps=cfg.model.log_every_n_steps,
+            )
+        return pl.Trainer(**kwargs)
 
     trainer = make_trainer(min(cfg.model.max_epochs, cfg.model.syntetic_data_after_epoch))
     trainer.fit(model, train_loader, val_loader)

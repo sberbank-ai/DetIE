@@ -9,6 +9,7 @@ from tqdm import tqdm
 
 from config.hydra_ext import cleanup_hydra
 from modules.model import models
+from modules.model.load import load_detie
 
 VERSION = None  # global variables are evil; todo
 
@@ -21,16 +22,22 @@ class DetIETripletExtractor:
         self.most_common = most_common
 
         if cfg is not None:
-            self.model = getattr(models, cfg.model.name).load_from_checkpoint(
-                checkpoint_path=cfg.model.best_ckpt_path,
-                hparams_file=cfg.model.best_hparams_path,
-                scheduler_cfg=cfg.scheduler,
+            model_name, ckpt, hparams, scheduler_cfg = (
+                cfg.model.name, cfg.model.best_ckpt_path, cfg.model.best_hparams_path, cfg.scheduler,
             )
         else:
+            model_name, ckpt, hparams, scheduler_cfg = (
+                model_name, best_ckpt_path, best_hparams_path, DictConfig({"name": "ExponentialLR", "gamma": 1}),
+            )
+        try:
+            self.model = load_detie(
+                ckpt, hparams, model_name=model_name, scheduler_cfg=scheduler_cfg,
+                defaults=cfg.model if cfg is not None else None,
+            )
+        except Exception as e:  # fall back to Lightning's own loader (works with the original 1.1.8 stack)
+            logging.warning("load_detie failed (%s); trying LightningModule.load_from_checkpoint", e)
             self.model = getattr(models, model_name).load_from_checkpoint(
-                checkpoint_path=best_ckpt_path,
-                hparams_file=best_hparams_path,
-                scheduler_cfg=DictConfig({"name": "ExponentialLR", "gamma": 1}),
+                checkpoint_path=ckpt, hparams_file=hparams, scheduler_cfg=scheduler_cfg
             )
 
     def __call__(self, text: str):
@@ -121,6 +128,6 @@ def main(cfg):
 
 if __name__ == "__main__":
 
-    logging.basicConfig(level=logging.DEBUG)
-    VERSION = 243
+    logging.basicConfig(level=logging.INFO)
+    VERSION = int(os.environ.get("DETIE_VERSION", 243))
     main()

@@ -1,0 +1,22 @@
+# Modern dependency set for running DetIE natively (no Docker) on Linux/CUDA, macOS/Apple Silicon (MPS) or CPU.
+# Tested on 2026-12-19 with Python 3.12: torch 2.16.0, transformers 5.27.1, pytorch-lightning 2.6.6,
+# torchmetrics 1.9.0, hydra-core 1.3.8, omegaconf 2.3.1, scipy 1.18.1, scikit-learn 1.10.0, stanza 1.15.1.
+# The original pins are kept in requirements.txt (torch 1.7.1 / pytorch-lightning 1.1.8, CUDA 10.1 Docker image).
+torch>=2.1
+transformers>=4.30
+pytorch-lightning>=2.0
+torchmetrics>=1.0
+hydra-core>=1.3
+omegaconf>=2.3
+scipy>=1.10          # Hungarian matching (replaces lapsolver, which has no Apple Silicon wheels)
+scikit-learn>=1.2
+numpy>=1.24
+pandas>=1.5
+nltk>=3.8
+tqdm
+docopt               # evaluation scripts (carb.py, oie16.py)
+ipdb                 # imported by the evaluation scripts
+stanza>=1.4          # only needed with model.use_syntax_features / model.postprocess_adp
+tensorboard          # pytorch_lightning.loggers.TensorBoardLogger used by train.py
+pytest
+# optional: the original assignment solver; pip install lapsolver (needs a C++ toolchain, x86_64 only)

@@ -28,7 +28,7 @@ def filter_tokens(string):
 def test_find_spans(texts_and_patterns: pytest.fixture):
 
     for i, (text, pattern) in enumerate(zip(*texts_and_patterns)):
-        spans = find_spans(text, pattern)
+        spans = find_spans(text, [pattern])[0]
 
         for span in spans:
             assert text[span[0] : span[1]] in pattern
