@@ -1,7 +1,8 @@
 # coding: utf-8
 
 import json
-from collections import Sequence, defaultdict, namedtuple
+from collections import defaultdict, namedtuple
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Callable, List, Optional
 

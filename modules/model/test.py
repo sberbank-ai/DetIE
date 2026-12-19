@@ -6,8 +6,9 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from config.hydra_ext import cleanup_hydra
-from modules.model import models
 from modules.model.apply import pprint_triplets
+from modules.model.device import get_device
+from modules.model.load import load_detie
 
 TEST_TEXTS = [
     "Alexander Pushkin was shot at a duel in St. Petersburg.",
@@ -22,11 +23,17 @@ TEST_TEXTS = [
 @cleanup_hydra
 @hydra.main("../../config", "config.yaml")
 def main(cfg):
-    model = (
-        getattr(models, cfg.model.name)
-        .load_from_checkpoint(checkpoint_path=cfg.model.best_ckpt_path, hparams_file=cfg.model.best_hparams_path)
-        .cuda()
+    device = get_device()
+    print("device:", device)
+    model = load_detie(
+        cfg.model.best_ckpt_path,
+        cfg.model.best_hparams_path,
+        model_name=cfg.model.name,
+        device=device,
+        scheduler_cfg=cfg.scheduler,
+        defaults=cfg.model,
     )
+    pprint_triplets(TEST_TEXTS, model.predict(TEST_TEXTS))
     # model.postprocess_adp = True
     # model.init_tools()
     # # texts = list(cfg.model.viz_sentences)

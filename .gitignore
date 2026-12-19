@@ -2,3 +2,14 @@ local*
 .idea
 *.pyc
 *~
+# downloaded weights, data and caches (see README: Preparations)
+*.ckpt
+results/logs/**/hparams.yaml
+results/cache/
+data/wikidata/*.json
+.hydra/
+__pycache__/
+.venv/
+venv/
+results/logs/**/events.out.tfevents.*
+.pytest_cache/
